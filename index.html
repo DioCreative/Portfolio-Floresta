@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Portefólio — A Floresta</title>
+    <script type="module" crossorigin src="./assets/index-dZk-1z17.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CCAgIYYa.css">
+  </head>
+  <body>
+    <canvas id="webgl"></canvas>
+
+    <!-- Overlay escuro para a transição de entrada/saída nas casinhas -->
+    <div id="fade-overlay"></div>
+
+    <!-- Botões laterais para rodar a câmara entre as paredes da casinha -->
+    <div id="wall-nav" class="hidden">
+      <button id="turn-left-btn" class="wall-btn" aria-label="Olhar para a esquerda">◀ Esquerda</button>
+      <button id="turn-right-btn" class="wall-btn" aria-label="Olhar para a direita">Direita ▶</button>
+    </div>
+
+    <!-- Interface de Pintura (Casinha 3) -->
+    <div id="paint-ui" class="hidden">
+      <div class="paint-header">
+        <span>Atelier Interativo — Pinta no Quadro</span>
+        <button id="paint-done-btn">Guardar na Parede</button>
+      </div>
+
+      <canvas id="paint-canvas" width="800" height="560"></canvas>
+
+      <div class="paint-toolbar">
+        <div class="paint-group">
+          <button id="tool-brush" class="paint-tool active" data-tool="brush">🖌️ Pincel</button>
+          <button id="tool-eraser" class="paint-tool" data-tool="eraser">🧽 Borracha</button>
+        </div>
+
+        <div class="paint-group" id="paint-swatches">
+          <button class="color-swatch active" data-color="#1e293b" style="background:#1e293b" aria-label="Preto"></button>
+          <button class="color-swatch" data-color="#dc2626" style="background:#dc2626" aria-label="Vermelho"></button>
+          <button class="color-swatch" data-color="#ea580c" style="background:#ea580c" aria-label="Laranja"></button>
+          <button class="color-swatch" data-color="#eab308" style="background:#eab308" aria-label="Amarelo"></button>
+          <button class="color-swatch" data-color="#16a34a" style="background:#16a34a" aria-label="Verde"></button>
+          <button class="color-swatch" data-color="#2563eb" style="background:#2563eb" aria-label="Azul"></button>
+          <button class="color-swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Roxo"></button>
+          <button class="color-swatch" data-color="#78350f" style="background:#78350f" aria-label="Castanho"></button>
+          <input type="color" id="paint-color-picker" value="#1e293b" title="Escolher outra cor" />
+        </div>
+
+        <div class="paint-group">
+          <label for="paint-size">Tamanho:</label>
+          <input type="range" id="paint-size" min="2" max="36" value="8" />
+          <span id="paint-size-val">8px</span>
+        </div>
+
+        <button id="paint-clear-btn" class="paint-danger">🗑️ Limpar</button>
+      </div>
+    </div>
+
+    <!-- Cartão de detalhes do projeto/obra -->
+    <aside id="project-card" class="hidden">
+      <button id="close-card" aria-label="Fechar">✕</button>
+      <span id="project-tag">Categoria</span>
+      <h2 id="project-title">Título</h2>
+      <p id="project-role"><strong>Papel:</strong> Descrição</p>
+      <p id="project-desc">Detalhes.</p>
+      <div id="project-tech"></div>
+      <div id="project-links" class="hidden"></div>
+    </aside>
+
+    <!-- Modal do Quadro Final (Sobre Mim & Mural de Pedidos) -->
+    <div id="board-modal" class="hidden">
+      <div class="board-modal-card">
+        <button id="close-board-modal" aria-label="Fechar">✕</button>
+
+        <!-- Vista 1: Folha Sobre Mim -->
+        <div id="modal-about-view">
+          <span id="about-modal-tag">Sobre Mim</span>
+          <h2 id="about-modal-title">Olá!</h2>
+          <div id="about-modal-body"></div>
+        </div>
+
+        <!-- Vista 2: Formulário para Deixar Pedido -->
+        <div id="modal-form-view" class="hidden">
+          <span id="form-modal-tag">Mural da Floresta · Pedidos</span>
+          <h2>Deixa uma nota no quadro</h2>
+          <form id="request-form">
+            <label for="req-author">O teu nome:</label>
+            <input type="text" id="req-author" maxlength="22" placeholder="Ex: Ana, Pedro..." />
+
+            <label for="req-text">Pedido ou mensagem:</label>
+            <textarea id="req-text" rows="3" maxlength="95" required placeholder="Escreve aqui uma sugestão de projeto, vídeo ou mensagem..."></textarea>
+
+            <label for="req-color">Cor do Post-it:</label>
+            <select id="req-color">
+              <option value="#fef08a">Amarelo Clássico</option>
+              <option value="#bae6fd">Azul Céu</option>
+              <option value="#bbf7d0">Verde Floresta</option>
+              <option value="#fecdd3">Rosa Coral</option>
+            </select>
+
+            <button type="submit" id="submit-request-btn">Afixar no Quadro</button>
+          </form>
+        </div>
+        <!-- Vista 3: Ler Pedido Afixado -->
+        <div id="modal-note-view" class="hidden">
+          <span id="note-modal-tag">Mural da Floresta · Pedido</span>
+          <div id="note-preview-box">
+            <p id="note-modal-text"></p>
+            <span id="note-modal-author"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD inferior -->
+    <div id="hud">
+      <div id="hint">Faz scroll para explorar a floresta</div>
+    </div>
+
+  </body>
+</html>
