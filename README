@@ -1,0 +1,3 @@
+Nota:
+O cálculo de degradê do caminho para o chão da floresta, ficando mais claro junto ao caminho e mais escuro quanto mais se afasta,
+corre apenas uma vez no arranque do programa e cria um efeito natural de profundidade que guia o olhar pelo caminho
