@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Portefólio — A Floresta</title>
-    <script type="module" crossorigin src="./assets/index-DkgLmYmV.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CjKRkoAK.css">
+    <script type="module" crossorigin src="./assets/index-D9XtLboU.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BgIGelzB.css">
   </head>
   <body>
     <canvas id="webgl"></canvas>
@@ -127,6 +127,12 @@
     <!-- HUD inferior -->
     <div id="hud">
       <div id="hint">Faz scroll para explorar a floresta</div>
+    </div>
+
+    <!-- Controlos táteis para andar na estrada (visíveis no telemóvel em modo floresta) -->
+    <div id="mobile-road-controls" class="hidden" aria-label="Controlos de navegação na estrada">
+      <button id="road-back-btn" class="road-step-btn" aria-label="Recuar na estrada">▼ Trás</button>
+      <button id="road-forward-btn" class="road-step-btn" aria-label="Avançar na estrada">▲ Frente</button>
     </div>
 
   </body>
