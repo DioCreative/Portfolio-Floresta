@@ -1,39 +1,67 @@
 import * as THREE from 'three';
 
-// Variáveis globais (Cores) =============================================================
-const birdBodyColor = 0xe66a3c; // Cor do corpo e cabeça
-const birdWingColor = 0x2b3a42; // Cor das asas e cauda
-const birdBeakColor = 0xf4c430; // Cor do bico
-const birdEyeColor  = 0x111111; // Cor dos olhos
-const branchColor   = 0x4a3525; // Cor dos troncos e ramos
+// Variáveis globais =====================================================================
+const COLORS = {
+    birdBody: 0xe66a3c, // Cor do corpo e cabeça
+    birdWing: 0x2b3a42, // Cor das asas e cauda
+    birdBeak: 0xf4c430, // Cor do bico
+    birdEye:  0x111111, // Cor dos olhos
+    branch:   0x4a3525, // Cor dos troncos e ramos
+};
+
+const STOP_CONFIGS = [
+    { t: 0.06, side: 1,  backLimit: -1.0 }, // Ramo inicial (direita)
+    { t: 0.30, side: -1, backLimit: 0.02 }, // Casinha 1 (esquerda)
+    { t: 0.58, side: 1,  backLimit: 0.26 }, // Casinha 2 (direita)
+    { t: 0.86, side: -1, backLimit: 0.54 }, // Casinha 3 (esquerda)
+];
+
+const BOARD_STOP_CONFIG = {
+    t: 0.955,
+    backLimit: 0.82,
+};
+
+const FLIGHT_CONFIG = {
+    forwardDuration: 2.8,
+    exitDuration: 1.0,
+    enterDuration: 1.1,
+    arcHeight: 1.15,
+    boardArcHeight: 0.95,
+    exitArcHeight: 0.8,
+    treeAvoidMargin: 0.6,
+    flapSpeed: 22,
+};
+
+const ANIM_CONFIG = {
+    breathSpeed: 3,
+    lookAtLerp: 8,
+    flyTurnLerp: 12,
+    wingFoldLerp: 10,
+    headTiltLerp: 16,
+};
 // =======================================================================================
 
 export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = null) {
-    // 1. Definir os 4 pontos de paragem ao longo do trilho (Início + 3 Casinhas)
-    const stopConfigs = [
-        { t: 0.06, side: 1,  backLimit: -1.0 }, // Ramo inicial (direita)
-        { t: 0.30, side: -1, backLimit: 0.02 }, // Casinha 1 (esquerda)
-        { t: 0.58, side: 1,  backLimit: 0.26 }, // Casinha 2 (direita)
-        { t: 0.86, side: -1, backLimit: 0.54 }, // Casinha 3 (esquerda)
-    ];
-
+    // 1. Definir os pontos de paragem ao longo do trilho (partilhando geometrias)
     const perches = [];
-    const branchMat = new THREE.MeshStandardMaterial({ color: branchColor, roughness: 0.9 });
+    const branchMat = new THREE.MeshStandardMaterial({ color: COLORS.branch, roughness: 0.9 });
+    const postGeo = new THREE.CylinderGeometry(0.12, 0.18, 2.8, 6);
+    const branchGeo = new THREE.CylinderGeometry(0.04, 0.07, 1.1, 5);
     const up = new THREE.Vector3(0, 1, 0);
 
-    stopConfigs.forEach((cfg) => {
+    STOP_CONFIGS.forEach((cfg) => {
         const point = path.getPointAt(cfg.t);
         const tangent = path.getTangentAt(cfg.t).normalize();
         const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
 
         const trunkPos = point.clone().addScaledVector(right, cfg.side * 2.4);
 
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 2.8, 6), branchMat);
+        const post = new THREE.Mesh(postGeo, branchMat);
         post.position.set(trunkPos.x, 1.4, trunkPos.z);
         post.castShadow = true;
         scene.add(post);
 
-        const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 1.1, 5), branchMat);
+        const branch = new THREE.Mesh(branchGeo, branchMat);
         const perchPos = trunkPos.clone().addScaledVector(right, -cfg.side * 0.55);
         perchPos.y = 2.255;
 
@@ -53,10 +81,10 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
 
     if (boardPerchPos) {
         perches.push({
-            t: 0.955,
+            t: BOARD_STOP_CONFIG.t,
             pos: boardPerchPos.clone(),
             side: 0,
-            backLimit: 0.82,
+            backLimit: BOARD_STOP_CONFIG.backLimit,
             isBoardStop: true,
         });
     }
@@ -64,16 +92,15 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     // 2. Construir o Pássaro Low-Poly
     const bird = new THREE.Group();
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: birdBodyColor, flatShading: true });
-    const wingMat = new THREE.MeshStandardMaterial({ color: birdWingColor, flatShading: true });
-    const beakMat = new THREE.MeshStandardMaterial({ color: birdBeakColor, flatShading: true });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: COLORS.birdBody, flatShading: true });
+    const wingMat = new THREE.MeshStandardMaterial({ color: COLORS.birdWing, flatShading: true });
+    const beakMat = new THREE.MeshStandardMaterial({ color: COLORS.birdBeak, flatShading: true });
 
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), bodyMat);
     body.scale.set(0.85, 0.85, 1.35);
     body.position.y = 0.135;
     bird.add(body);
 
-    // Grupo da cabeça para o bico acompanhar o inclinar da cabeça
     const headGroup = new THREE.Group();
     headGroup.position.set(0, 0.255, 0.16);
     bird.add(headGroup);
@@ -86,8 +113,7 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     beak.position.set(0, -0.01, 0.12);
     headGroup.add(beak);
 
-    // Olhos pretos com ligeiro brilho para dar expressão
-    const eyeMat = new THREE.MeshStandardMaterial({ color: birdEyeColor, roughness: 0.2 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: COLORS.birdEye, roughness: 0.2 });
     const eyeGeo = new THREE.SphereGeometry(0.02, 5, 5);
 
     const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
@@ -103,7 +129,6 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     tail.position.set(0, 0.155, -0.25);
     bird.add(tail);
 
-    // Geometrias dos 2 retângulos de cada asa
     const leftInnerGeo = new THREE.BoxGeometry(0.14, 0.024, 0.13);
     leftInnerGeo.translate(0.07, 0, 0);
 
@@ -116,7 +141,6 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     const rightOuterGeo = new THREE.BoxGeometry(0.13, 0.02, 0.10);
     rightOuterGeo.translate(-0.065, 0, -0.01);
 
-    // Asa Esquerda
     const leftInnerWing = new THREE.Mesh(leftInnerGeo, wingMat);
     leftInnerWing.position.set(0.12, 0.20, 0.01);
     leftInnerWing.rotation.set(0.52, 0.15, -1.52);
@@ -127,7 +151,6 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     leftOuterWing.rotation.set(0, -0.25, -0.18);
     leftInnerWing.add(leftOuterWing);
 
-    // Asa Direita
     const rightInnerWing = new THREE.Mesh(rightInnerGeo, wingMat);
     rightInnerWing.position.set(-0.12, 0.20, 0.01);
     rightInnerWing.rotation.set(0.52, -0.15, 1.52);
@@ -141,22 +164,30 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     bird.position.copy(perches[0].pos);
     scene.add(bird);
 
-    // 3. Máquina de Estados do Pássaro
+    // 3. Máquina de Estados e vetores reutilizáveis (zero alocações no loop update)
     let state = 'PERCHED';
     let currentStop = 0;
     let targetStop = 0;
 
-    // Controlo do inclinar aleatório da cabeça
     let headTiltTimer = 1.6;
     let targetHeadTilt = 0;
 
     let flightTime = 0;
-    let flightDuration = 2.8;
+    let flightDuration = FLIGHT_CONFIG.forwardDuration;
     let startT = 0;
+
     const startPos = new THREE.Vector3();
     const endPos = new THREE.Vector3();
     const prevPos = new THREE.Vector3();
     const screenPos = new THREE.Vector3();
+    const desiredPos = new THREE.Vector3();
+    const avoidedPos = new THREE.Vector3();
+    const lookTargetPos = new THREE.Vector3();
+    const flightDir = new THREE.Vector3();
+    const flightLookTarget = new THREE.Vector3();
+    const pathPt = new THREE.Vector3();
+    const tangentVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
     const tempMatrix = new THREE.Matrix4();
     const targetQuat = new THREE.Quaternion();
 
@@ -167,24 +198,22 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
         startPos.copy(bird.position);
         endPos.copy(perches[nextStopIndex].pos);
         flightTime = 0;
-        flightDuration = 2.8;
+        flightDuration = FLIGHT_CONFIG.forwardDuration;
     }
 
     function startExitFlight(prevStopIndex) {
         state = 'FLYING_OUT';
         targetStop = prevStopIndex;
         startPos.copy(bird.position);
-        endPos.copy(perches[currentStop].pos).add(
-            new THREE.Vector3(perches[currentStop].side * 12, 7, -3)
-        );
+        endPos.copy(perches[currentStop].pos);
+        endPos.x += perches[currentStop].side * 12;
+        endPos.y += 7;
+        endPos.z -= 3;
         flightTime = 0;
-        flightDuration = 1.0;
+        flightDuration = FLIGHT_CONFIG.exitDuration;
     }
 
-    const desiredPos = new THREE.Vector3();
-    const avoidedPos = new THREE.Vector3();
-
-    function avoidTrees(pos, margin = 0.6, addLift = true) {
+    function avoidTrees(pos, margin = FLIGHT_CONFIG.treeAvoidMargin, addLift = true) {
         for (let i = 0; i < obstacles.length; i++) {
             const obs = obstacles[i];
             if (pos.y > obs.topY + 0.4) continue;
@@ -211,16 +240,13 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     }
 
     function update(delta, elapsedTime, progress, camera) {
-        camera.updateMatrixWorld();
-
         if (state === 'PERCHED') {
             if (currentStop > 0 && progress < perches[currentStop].backLimit) {
                 startExitFlight(currentStop - 1);
-            } else if (currentStop < perches.length - 1) {
+            } else if (currentStop < perches.length - 1 && progress > perches[currentStop].t - 0.04) {
+                camera.updateMatrixWorld();
                 screenPos.copy(perches[currentStop].pos).project(camera);
-                const outOfSideView = Math.abs(screenPos.x) > 1.02 || screenPos.z > 1.0;
-
-                if (outOfSideView && progress > perches[currentStop].t - 0.04) {
+                if (Math.abs(screenPos.x) > 1.02 || screenPos.z > 1.0) {
                     startForwardFlight(currentStop + 1);
                 }
             }
@@ -229,8 +255,8 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
         if (state === 'PERCHED') {
             bird.position.copy(perches[currentStop].pos);
 
-            // Respiração subtil (expansão do peito para a frente)
-            const breath = (Math.sin(elapsedTime * 3) + 1) * 0.3;
+            // Respiração subtil
+            const breath = (Math.sin(elapsedTime * ANIM_CONFIG.breathSpeed) + 1) * 0.3;
             body.scale.set(
                 0.85 + breath * 0.04,
                 0.85 + breath * 0.03,
@@ -238,15 +264,13 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
             );
             body.position.z = breath * 0.018;
 
-            // Temporizador aleatório para inclinar a cabeça de forma curiosa
+            // Inclinação curiosa da cabeça
             headTiltTimer -= delta;
             if (headTiltTimer <= 0) {
                 if (targetHeadTilt !== 0 && Math.random() < 0.65) {
-                    // Volta à posição direita
                     targetHeadTilt = 0;
                     headTiltTimer = 1.8 + Math.random() * 2.5;
                 } else {
-                    // Inclina para a esquerda ou direita (~20° a 30°)
                     const dir = targetHeadTilt !== 0
                         ? -Math.sign(targetHeadTilt)
                         : (Math.random() < 0.5 ? -1 : 1);
@@ -257,19 +281,16 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
             headGroup.rotation.z = THREE.MathUtils.lerp(
                 headGroup.rotation.z,
                 targetHeadTilt,
-                1 - Math.exp(-16 * delta)
+                1 - Math.exp(-ANIM_CONFIG.headTiltLerp * delta)
             );
 
-            tempMatrix.lookAt(
-                new THREE.Vector3(camera.position.x, bird.position.y, camera.position.z),
-                bird.position,
-                up
-            );
+            lookTargetPos.set(camera.position.x, bird.position.y, camera.position.z);
+            tempMatrix.lookAt(lookTargetPos, bird.position, up);
             targetQuat.setFromRotationMatrix(tempMatrix);
-            bird.quaternion.slerp(targetQuat, 1 - Math.exp(-8 * delta));
+            bird.quaternion.slerp(targetQuat, 1 - Math.exp(-ANIM_CONFIG.lookAtLerp * delta));
 
-            // Dobrar e encostar os 2 retângulos das asas junto ao corpo
-            const foldSpeed = 1 - Math.exp(-10 * delta);
+            // Dobrar as asas junto ao corpo
+            const foldSpeed = 1 - Math.exp(-ANIM_CONFIG.wingFoldLerp * delta);
 
             leftInnerWing.position.x = THREE.MathUtils.lerp(leftInnerWing.position.x, 0.12, foldSpeed);
             rightInnerWing.position.x = THREE.MathUtils.lerp(rightInnerWing.position.x, -0.12, foldSpeed);
@@ -289,7 +310,6 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
             leftOuterWing.rotation.z = THREE.MathUtils.lerp(leftOuterWing.rotation.z, -0.18, foldSpeed);
             rightOuterWing.rotation.z = THREE.MathUtils.lerp(rightOuterWing.rotation.z, 0.18, foldSpeed);
         } else {
-            // Repor corpo e cabeça neutros durante o voo
             body.scale.set(0.85, 0.85, 1.35);
             body.position.z = 0;
             targetHeadTilt = 0;
@@ -298,6 +318,7 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
             flightTime += delta;
             const t = Math.min(flightTime / flightDuration, 1);
             const ease = -(Math.cos(Math.PI * t) - 1) / 2;
+            const arcSin = Math.sin(t * Math.PI);
 
             prevPos.copy(bird.position);
 
@@ -307,24 +328,23 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
 
                 if (dest.isBoardStop) {
                     desiredPos.lerpVectors(startPos, dest.pos, ease);
-                    desiredPos.y += Math.sin(t * Math.PI) * 0.95;
+                    desiredPos.y += arcSin * FLIGHT_CONFIG.boardArcHeight;
                 } else {
                     const currentT = THREE.MathUtils.lerp(startT, dest.t, ease);
-                    const pathPt = path.getPointAt(currentT);
-                    const tangent = path.getTangentAt(currentT).normalize();
-                    const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+                    path.getPointAt(currentT, pathPt);
+                    path.getTangentAt(currentT, tangentVec).normalize();
+                    rightVec.crossVectors(tangentVec, up).normalize();
 
                     const baseOffset = THREE.MathUtils.lerp(origin.side * 1.85, dest.side * 1.85, ease);
-                    const inwardCurve = Math.sin(t * Math.PI) * (-origin.side * 0.75);
+                    const inwardCurve = arcSin * (-origin.side * 0.75);
 
-                    desiredPos.copy(pathPt).addScaledVector(right, baseOffset + inwardCurve);
-                    desiredPos.y = 2.255 + Math.sin(t * Math.PI) * 1.15;
+                    desiredPos.copy(pathPt).addScaledVector(rightVec, baseOffset + inwardCurve);
+                    desiredPos.y = 2.255 + arcSin * FLIGHT_CONFIG.arcHeight;
                 }
 
                 avoidedPos.copy(desiredPos);
-                avoidTrees(avoidedPos, 0.6, true);
-                const avoidWeight = Math.sin(t * Math.PI);
-                bird.position.lerpVectors(desiredPos, avoidedPos, avoidWeight);
+                avoidTrees(avoidedPos, FLIGHT_CONFIG.treeAvoidMargin, true);
+                bird.position.lerpVectors(desiredPos, avoidedPos, arcSin);
 
                 if (progress > dest.t - 0.01 && targetStop < perches.length - 1) {
                     currentStop = targetStop;
@@ -332,20 +352,20 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
                 }
             } else {
                 bird.position.lerpVectors(startPos, endPos, ease);
-                bird.position.y += Math.sin(t * Math.PI) * 0.8;
+                bird.position.y += arcSin * FLIGHT_CONFIG.exitArcHeight;
             }
 
             if (bird.position.distanceToSquared(prevPos) > 0.00001) {
-                const dir = bird.position.clone().sub(prevPos);
-                tempMatrix.lookAt(bird.position.clone().add(dir), bird.position, up);
+                flightDir.subVectors(bird.position, prevPos);
+                flightLookTarget.addVectors(bird.position, flightDir);
+                tempMatrix.lookAt(flightLookTarget, bird.position, up);
                 targetQuat.setFromRotationMatrix(tempMatrix);
-                bird.quaternion.slerp(targetQuat, 1 - Math.exp(-12 * delta));
+                bird.quaternion.slerp(targetQuat, 1 - Math.exp(-ANIM_CONFIG.flyTurnLerp * delta));
             }
 
             const landingBlend = t > 0.85 ? (t - 0.85) / 0.15 : 0;
-            const flapSpeed = 22;
-            const innerFlap = Math.sin(elapsedTime * flapSpeed) * 0.65 * (1 - landingBlend);
-            const outerFlap = (-0.15 + Math.sin(elapsedTime * flapSpeed - 0.65) * 0.55) * (1 - landingBlend);
+            const innerFlap = Math.sin(elapsedTime * FLIGHT_CONFIG.flapSpeed) * 0.65 * (1 - landingBlend);
+            const outerFlap = (-0.15 + Math.sin(elapsedTime * FLIGHT_CONFIG.flapSpeed - 0.65) * 0.55) * (1 - landingBlend);
 
             leftInnerWing.position.x = THREE.MathUtils.lerp(0.10, 0.12, landingBlend);
             rightInnerWing.position.x = THREE.MathUtils.lerp(-0.10, -0.12, landingBlend);
@@ -365,15 +385,15 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
 
             if (t >= 1) {
                 if (state === 'FLYING_OUT') {
-                    const spawnPoint = perches[targetStop].pos.clone().add(
-                        new THREE.Vector3(perches[targetStop].side * 10, 5.5, 2)
-                    );
-                    bird.position.copy(spawnPoint);
+                    startPos.copy(perches[targetStop].pos);
+                    startPos.x += perches[targetStop].side * 10;
+                    startPos.y += 5.5;
+                    startPos.z += 2;
+                    bird.position.copy(startPos);
                     state = 'FLYING_IN';
-                    startPos.copy(spawnPoint);
                     endPos.copy(perches[targetStop].pos);
                     flightTime = 0;
-                    flightDuration = 1.1;
+                    flightDuration = FLIGHT_CONFIG.enterDuration;
                 } else {
                     currentStop = targetStop;
                     state = 'PERCHED';

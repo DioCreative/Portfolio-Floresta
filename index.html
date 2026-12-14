@@ -10,6 +10,18 @@
 
     <!-- Overlay escuro para a transição de entrada/saída nas casinhas -->
     <div id="fade-overlay"></div>
+    
+    <!-- Leitor de Música Ambiente (Título + Anterior / Mudo / Seguinte) -->
+    <div id="music-player-hud" aria-label="Controlo de música ambiente">
+      <div class="music-title-window" id="music-title-window">
+        <span id="music-title-text">Trilho da Floresta</span>
+      </div>
+      <div class="music-controls-row">
+        <button id="prev-song-btn" class="music-nav-btn" aria-label="Música anterior" title="Música anterior">◀</button>
+        <button id="audio-toggle-btn" aria-label="Ativar ou silenciar música">🔊 Som</button>
+        <button id="next-song-btn" class="music-nav-btn" aria-label="Próxima música" title="Próxima música">▶</button>
+      </div>
+    </div>
 
     <!-- Botões laterais para rodar a câmara entre as paredes da casinha -->
     <div id="wall-nav" class="hidden">

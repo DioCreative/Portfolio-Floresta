@@ -441,3 +441,107 @@ html, body {
   font-size: 0.92rem;
   color: #475569;
 }
+
+/* Leitor de Música Ambiente no canto superior direito */
+#music-player-hud {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 16;
+  width: 176px;
+  background: rgba(16, 24, 20, 0.82);
+  color: #f4f1ea;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  padding: 8px 10px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.32);
+}
+
+.music-title-window {
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
+  mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+
+#music-title-text {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #fde68a;
+  letter-spacing: 0.02em;
+  transform: translateX(0);
+}
+
+#music-title-text.is-scrolling {
+  padding-left: 6px;
+  padding-right: 10px;
+  animation: spotify-marquee var(--marquee-duration, 7s) ease-in-out infinite;
+}
+
+@keyframes spotify-marquee {
+  0%, 18% {
+    transform: translateX(0);
+  }
+  48%, 66% {
+    transform: translateX(var(--marquee-offset, 0px));
+  }
+  92%, 100% {
+    transform: translateX(0);
+  }
+}
+
+.music-controls-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.music-nav-btn,
+#audio-toggle-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f1ea;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.music-nav-btn {
+  width: 28px;
+  height: 28px;
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+#audio-toggle-btn {
+  flex: 1;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+.music-nav-btn:hover:not(:disabled),
+#audio-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.35);
+  transform: scale(1.04);
+}
+
+.music-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

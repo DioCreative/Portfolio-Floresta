@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 
-// =======================================================================================
-// CONFIGURAÇÃO DO TEU PERFIL E REDES SOCIAIS (edita os links e o texto aqui)
-// =======================================================================================
+// Variáveis globais =====================================================================
 const PROFILE_CONFIG = {
     youtube: {
         label: 'YouTube',
@@ -12,7 +10,7 @@ const PROFILE_CONFIG = {
     linkedin: {
         label: 'LinkedIn',
         handle: 'Diogo Pinto',
-        url: 'https://www.linkedin.com/in/diogo-c-759945259/', // Cola aqui o link direto do teu perfil LinkedIn
+        url: 'https://www.linkedin.com/in/diogo-c-759945259/',
     },
     about: {
         tag: 'Sobre Mim',
@@ -25,12 +23,62 @@ const PROFILE_CONFIG = {
     },
 };
 
+const BOARD_COLORS = {
+    woodDark: 0x4a3222,
+    woodFrame: 0x5c3d28,
+    cork: 0xb08456,
+    roof: 0x2f5e36,
+    lamp: 0xffd8a8,
+    waitingBirdBody: 0x3b82f6,
+    waitingBirdWing: 0x1e293b,
+    waitingBirdBeak: 0xf4c430,
+    waitingBirdEye: 0x111111,
+};
+
+const BOARD_POSITIONS = {
+    pathEndT: 0.992,
+    pathLookBackT: 0.92,
+    waitingBirdLocal: new THREE.Vector3(0.24, 2.78, 0.01),
+    guidePerchLocal: new THREE.Vector3(-0.22, 2.78, 0.01),
+};
+
+const NOTE_SLOTS = [
+    { x: 0.14, y: 1.36, rot:  0.05, pinCol: 0x16a34a },
+    { x: 0.43, y: 1.35, rot: -0.04, pinCol: 0x2563eb },
+    { x: 0.72, y: 1.36, rot:  0.03, pinCol: 0xdc2626 },
+    { x: 1.01, y: 1.35, rot: -0.05, pinCol: 0x9333ea },
+];
+
+const ANIM_CONFIG = {
+    cardHoverScale: 1.07,
+    cardHoverZOffset: 0.015,
+    cardHoverLerp: 12,
+};
+
 const STORAGE_KEY = 'floresta_portfolio_requests_v1';
 
 const DEFAULT_NOTES = [
     { author: 'Visitante', text: 'Adorei a mesa de som na Casinha 02!', color: '#fef08a' },
     { author: 'Explorador', text: 'Faz mais vídeos de eletrónica no canal!', color: '#bae6fd' },
 ];
+// =======================================================================================
+
+// Geometrias e materiais partilhados
+const SHARED_PIN_GEO = new THREE.SphereGeometry(0.024, 10, 10);
+const SHARED_NOTE_GEO = new THREE.PlaneGeometry(0.26, 0.26);
+const pinMaterialCache = new Map();
+
+function addPushpin(parentGroup, x, y, z, colorHex = 0xdc2626) {
+    if (!pinMaterialCache.has(colorHex)) {
+        pinMaterialCache.set(
+            colorHex,
+            new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, metalness: 0.2 })
+        );
+    }
+    const head = new THREE.Mesh(SHARED_PIN_GEO, pinMaterialCache.get(colorHex));
+    head.position.set(x, y, z + 0.014);
+    parentGroup.add(head);
+}
 
 // =======================================================================================
 // GERADORES DE TEXTURAS PARA AS FOLHAS E CARTÕES DO QUADRO
@@ -70,12 +118,12 @@ function createAboutSheetTexture() {
 
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
     ctx.lineWidth = 1.5;
+    ctx.beginPath();
     for (let y = 135; y < canvas.height - 50; y += 34) {
-        ctx.beginPath();
         ctx.moveTo(36, y);
         ctx.lineTo(canvas.width - 36, y);
-        ctx.stroke();
     }
+    ctx.stroke();
 
     ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
     ctx.lineWidth = 2;
@@ -223,18 +271,20 @@ function createStickyNoteTexture(note) {
     const lines = [];
     let currentLine = '';
 
-    words.forEach((word) => {
+    for (let i = 0; i < words.length; i++) {
+        const word = words[i];
         const test = currentLine ? `${currentLine} ${word}` : word;
         if (ctx.measureText(test).width > 212 && currentLine) {
             lines.push(currentLine);
             currentLine = word;
+            if (lines.length >= 5) break;
         } else {
             currentLine = test;
         }
-    });
-    if (currentLine) lines.push(currentLine);
+    }
+    if (currentLine && lines.length < 5) lines.push(currentLine);
 
-    lines.slice(0, 5).forEach((l, idx) => {
+    lines.forEach((l, idx) => {
         ctx.fillText(l, 22, 68 + idx * 28);
     });
 
@@ -247,21 +297,14 @@ function createStickyNoteTexture(note) {
     return tex;
 }
 
-function addPushpin(parentGroup, x, y, z, colorHex = 0xdc2626) {
-    const pinMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, metalness: 0.2 });
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), pinMat);
-    head.position.set(x, y, z + 0.014);
-    parentGroup.add(head);
-}
-
 // Constrói o pássaro companheiro que fica à espera no topo do placar
 function createWaitingBird() {
     const bird = new THREE.Group();
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, flatShading: true }); // Azul-celeste
-    const wingMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, flatShading: true });
-    const beakMat = new THREE.MeshStandardMaterial({ color: 0xf4c430, flatShading: true });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: BOARD_COLORS.waitingBirdBody, flatShading: true });
+    const wingMat = new THREE.MeshStandardMaterial({ color: BOARD_COLORS.waitingBirdWing, flatShading: true });
+    const beakMat = new THREE.MeshStandardMaterial({ color: BOARD_COLORS.waitingBirdBeak, flatShading: true });
+    const eyeMat  = new THREE.MeshStandardMaterial({ color: BOARD_COLORS.waitingBirdEye, roughness: 0.2 });
 
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), bodyMat);
     body.scale.set(0.85, 0.85, 1.35);
@@ -292,7 +335,6 @@ function createWaitingBird() {
     tail.position.set(0, 0.155, -0.25);
     bird.add(tail);
 
-    // Asas dobradas junto ao corpo
     const leftInnerGeo = new THREE.BoxGeometry(0.14, 0.024, 0.13);
     leftInnerGeo.translate(0.07, 0, 0);
     const leftInnerWing = new THREE.Mesh(leftInnerGeo, wingMat);
@@ -353,22 +395,23 @@ export function createTrailBoard(forestScene, path) {
         // Ignora caso o storage esteja bloqueado
     }
 
-    const endPoint = path.getPointAt(0.992);
-    const lookBackPoint = path.getPointAt(0.92);
+    const endPoint = path.getPointAt(BOARD_POSITIONS.pathEndT);
+    const lookBackPoint = path.getPointAt(BOARD_POSITIONS.pathLookBackT);
 
     const boardGroup = new THREE.Group();
     boardGroup.position.set(endPoint.x, 0, endPoint.z);
     boardGroup.lookAt(lookBackPoint.x, 0, lookBackPoint.z);
     forestScene.add(boardGroup);
 
-    const woodDarkMat = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.85 });
-    const woodFrameMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.8 });
-    const corkMat = new THREE.MeshStandardMaterial({ color: 0xb08456, roughness: 0.95 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x2f5e36, roughness: 0.75, flatShading: true });
+    const woodDarkMat  = new THREE.MeshStandardMaterial({ color: BOARD_COLORS.woodDark, roughness: 0.85 });
+    const woodFrameMat = new THREE.MeshStandardMaterial({ color: BOARD_COLORS.woodFrame, roughness: 0.8 });
+    const corkMat      = new THREE.MeshStandardMaterial({ color: BOARD_COLORS.cork, roughness: 0.95 });
+    const roofMat      = new THREE.MeshStandardMaterial({ color: BOARD_COLORS.roof, roughness: 0.75, flatShading: true });
 
-    // 1. Dois postes laterais
+    // 1. Dois postes laterais (partilham geometria e material)
+    const postGeo = new THREE.CylinderGeometry(0.09, 0.11, 2.75, 8);
     [-1.32, 1.32].forEach((px) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.75, 8), woodDarkMat);
+        const post = new THREE.Mesh(postGeo, woodDarkMat);
         post.position.set(px, 1.375, 0);
         post.castShadow = true;
         boardGroup.add(post);
@@ -386,13 +429,14 @@ export function createTrailBoard(forestScene, path) {
     corkBoard.receiveShadow = true;
     boardGroup.add(corkBoard);
 
-    // 3. Pequeno telhado de duas águas no topo do quadro
-    const roofLeft = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.07, 0.42), roofMat);
+    // 3. Pequeno telhado de duas águas no topo do quadro (partilha geometria)
+    const roofPanelGeo = new THREE.BoxGeometry(2.92, 0.07, 0.42);
+    const roofLeft = new THREE.Mesh(roofPanelGeo, roofMat);
     roofLeft.position.set(0, 2.66, 0.14);
     roofLeft.rotation.x = 0.42;
     roofLeft.castShadow = true;
 
-    const roofRight = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.07, 0.42), roofMat);
+    const roofRight = new THREE.Mesh(roofPanelGeo, roofMat);
     roofRight.position.set(0, 2.66, -0.14);
     roofRight.rotation.x = -0.42;
     roofRight.castShadow = true;
@@ -401,15 +445,14 @@ export function createTrailBoard(forestScene, path) {
     ridgeBeam.position.set(0, 2.74, 0);
     boardGroup.add(roofLeft, roofRight, ridgeBeam);
 
-    // 4. Pássaro companheiro à espera no topo do telhado (lado direito)
+    // 4. Pássaro companheiro à espera no topo do telhado
     const waitingBird = createWaitingBird();
-    waitingBird.mesh.position.set(0.24, 2.78, 0.01);
-    waitingBird.mesh.rotation.y = -0.25; // Olha ligeiramente para o visitante e para o lado onde o guia pousa
+    waitingBird.mesh.position.copy(BOARD_POSITIONS.waitingBirdLocal);
+    waitingBird.mesh.rotation.y = -0.25;
     boardGroup.add(waitingBird.mesh);
 
-    // Calcular a posição mundial exata no topo do telhado ao lado do pássaro companheiro
     boardGroup.updateMatrixWorld(true);
-    const guidePerchWorldPos = boardGroup.localToWorld(new THREE.Vector3(-0.22, 2.78, 0.01));
+    const guidePerchWorldPos = boardGroup.localToWorld(BOARD_POSITIONS.guidePerchLocal.clone());
 
     // Tabuleta de título no topo da moldura
     const headerPlaque = new THREE.Mesh(
@@ -419,7 +462,7 @@ export function createTrailBoard(forestScene, path) {
     headerPlaque.position.set(0, 2.48, 0.06);
     boardGroup.add(headerPlaque);
 
-    const boardLamp = new THREE.PointLight(0xffd8a8, 1.4, 4.5);
+    const boardLamp = new THREE.PointLight(BOARD_COLORS.lamp, 1.4, 4.5);
     boardLamp.position.set(0, 2.45, 0.55);
     boardGroup.add(boardLamp);
 
@@ -451,9 +494,11 @@ export function createTrailBoard(forestScene, path) {
         hint: 'Folha "Sobre Mim" — Clica para ler a apresentação completa',
     });
 
-    // B. Cartão YouTube
+    // B & C. Cartões Sociais (partilham geometria)
+    const socialCardGeo = new THREE.PlaneGeometry(0.60, 0.23);
+
     const ytCard = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.60, 0.23),
+        socialCardGeo,
         new THREE.MeshBasicMaterial({ map: createSocialCardTexture('youtube') })
     );
     ytCard.position.set(0.24, 2.15, 0.066);
@@ -467,9 +512,8 @@ export function createTrailBoard(forestScene, path) {
         hint: `YouTube (${PROFILE_CONFIG.youtube.handle}) — Clica para abrir o canal`,
     });
 
-    // C. Cartão LinkedIn
     const liCard = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.60, 0.23),
+        socialCardGeo,
         new THREE.MeshBasicMaterial({ map: createSocialCardTexture('linkedin') })
     );
     liCard.position.set(0.88, 2.15, 0.066);
@@ -499,24 +543,16 @@ export function createTrailBoard(forestScene, path) {
     });
 
     // E. Post-its de Pedidos Afixados
-    const noteSlots = [
-        { x: 0.14, y: 1.36, rot:  0.05, pinCol: 0x16a34a },
-        { x: 0.43, y: 1.35, rot: -0.04, pinCol: 0x2563eb },
-        { x: 0.72, y: 1.36, rot:  0.03, pinCol: 0xdc2626 },
-        { x: 1.01, y: 1.35, rot: -0.05, pinCol: 0x9333ea },
-    ];
-
-    const noteMeshes = [];
-    noteSlots.forEach((slot) => {
+    const noteMeshes = NOTE_SLOTS.map((slot) => {
         const noteMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.26, 0.26),
+            SHARED_NOTE_GEO,
             new THREE.MeshBasicMaterial({ color: 0xffffff })
         );
         noteMesh.position.set(slot.x, slot.y, 0.067);
         noteMesh.rotation.z = slot.rot;
         boardGroup.add(noteMesh);
         addPushpin(boardGroup, slot.x, slot.y + 0.105, 0.067, slot.pinCol);
-        noteMeshes.push(noteMesh);
+        return noteMesh;
     });
 
     function renderPinnedNotes() {
@@ -642,15 +678,19 @@ export function createTrailBoard(forestScene, path) {
     function update(delta, elapsedTime, hoveredMesh) {
         waitingBird.update(delta, elapsedTime);
 
-        const lerpFactor = 1 - Math.exp(-12 * delta);
-        interactiveCards.forEach((card) => {
+        const lerpFactor = 1 - Math.exp(-ANIM_CONFIG.cardHoverLerp * delta);
+        for (let i = 0; i < interactiveCards.length; i++) {
+            const card = interactiveCards[i];
             const isHov = card === hoveredMesh;
-            const targetScale = isHov ? 1.07 : 1.0;
-            const targetZ = isHov ? card.userData.baseZ + 0.015 : card.userData.baseZ;
+            const targetScale = isHov ? ANIM_CONFIG.cardHoverScale : 1.0;
+            const targetZ = isHov ? card.userData.baseZ + ANIM_CONFIG.cardHoverZOffset : card.userData.baseZ;
 
-            card.scale.lerp(new THREE.Vector3(targetScale, targetScale, 1), lerpFactor);
-            card.position.z = THREE.MathUtils.lerp(card.position.z, targetZ, lerpFactor);
-        });
+            if (Math.abs(card.scale.x - targetScale) > 0.0005 || Math.abs(card.position.z - targetZ) > 0.0002) {
+                const nextS = THREE.MathUtils.lerp(card.scale.x, targetScale, lerpFactor);
+                card.scale.set(nextS, nextS, 1);
+                card.position.z = THREE.MathUtils.lerp(card.position.z, targetZ, lerpFactor);
+            }
+        }
     }
 
     return {

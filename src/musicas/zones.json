@@ -1,0 +1,22 @@
+{
+  "FOREST": [
+    "trilho_floresta",
+    "brisa_manha",
+    "zelda"
+  ],
+  "HOUSE_1": [
+    "codigo_synth",
+    "megalovania",
+    "bad_apple",
+    "stellar_fingers",
+    "v_man"
+  ],
+  "HOUSE_2": [],
+  "HOUSE_3": [
+    "valsa_atelier",
+    "dream_a_little_dream",
+    "imperfect_rag",
+    "time_after_time",
+    "dancing_queen"
+  ]
+}

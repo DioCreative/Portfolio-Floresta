@@ -1,3 +1,23 @@
 Nota:
 O cálculo de degradê do caminho para o chão da floresta, ficando mais claro junto ao caminho e mais escuro quanto mais se afasta,
 corre apenas uma vez no arranque do programa e cria um efeito natural de profundidade que guia o olhar pelo caminho
+
+Comandos para GitHub:
+git add .
+git commit -m "Descrição da alteração"
+git push
+
+Atualizar o site online:
+npm run deploy
+
+Tudo num só comando:
+git add . && git commit -m "Atualização do portefólio" && git push && npm run deploy
+
+Comando para converter .mid/.midi no formato desejado em json para tocar no projeto:
+node -e "import fs from 'fs'; import { midiToSongJson } from './src/midiToSongJson.js'; const buf = fs.readFileSync('./caminho/musica.mid'); const { jsonString } = await midiToSongJson(buf, { id: 'minha_faixa', title: 'Minha Faixa' }); fs.writeFileSync('saida.json', jsonString); console.log('Convertido para saida.json!');"
+
+Link para as músicas:
+Megalovania.midi (https://www.midiworld.com/files/2862/)
+
+Comando para rodar o projeto localmente:
+npm run dev
