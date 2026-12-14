@@ -18,10 +18,13 @@ const SCENE_CONFIG = {
   cameraHeight: 2.0,
   maxProgress: 0.97,
   transitionDuration: 1.05,
+  forestRaycasterFar: 24,
 };
 
 const HINTS = {
   forestDefault: 'Faz scroll para explorar a floresta',
+  birdGuide: 'Pássaro Guia — Clica para o ver voar até ao céu',
+  birdFlying: 'Lá vai ele para o céu e já regressa!',
   doorExit: 'Clica na porta para voltar à floresta',
   paintCanvas: 'Quadro em Branco — Clica para abrir os pincéis e pintar',
   paintActive: 'Pinta à vontade no quadro e clica em "Guardar na Parede"',
@@ -38,9 +41,9 @@ const mobileRoadControls = document.querySelector('#mobile-road-controls');
 const roadBackBtn = document.querySelector('#road-back-btn');
 const roadForwardBtn = document.querySelector('#road-forward-btn');
 
-const TOUCH_DRAG_SENSITIVITY = 0.0014; // Ajusta se quiseres andar mais rápido ou mais devagar ao arrastar
-const ROAD_BUTTON_SPEED = 0.14;       // Progresso por segundo ao manter o botão premido
-let roadHoldDirection = 0;            // -1 = trás, +1 = frente, 0 = parado
+const TOUCH_DRAG_SENSITIVITY = 0.0014;
+const ROAD_BUTTON_SPEED = 0.14;
+let roadHoldDirection = 0;
 let lastTouchY = null;
 
 // 1. Cena da Floresta
@@ -89,7 +92,6 @@ const trailBoard = createTrailBoard(scene, path);
 const birdGuide = createBirdGuide(scene, path, obstacles, trailBoard.guidePerchWorldPos);
 const birdhouseSystem = createBirdhouses(scene, path);
 
-// Pré-calcula as listas de hitZones dos faders de cada interior (evita .map() a cada frame)
 Object.values(birdhouseSystem.interiors).forEach((interior) => {
   interior.faderHitMeshes = interior.mixerFaders ? interior.mixerFaders.map((f) => f.hitZone) : [];
 });
@@ -183,6 +185,7 @@ const interiorLookCurrent = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2(0, 0);
 let hoveredHouse = null;
+let hoveredBird = false;
 let hoveredProjectMesh = null;
 let hoveredDoor = false;
 let hoveredMonitor = false;
@@ -298,6 +301,10 @@ window.addEventListener('click', (e) => {
       }
     } else if (hoveredBoardItem) {
       trailBoard.handleClick(hoveredBoardItem);
+    } else if (hoveredBird && birdGuide.triggerSkyLoop()) {
+      hoveredBird = false;
+      document.body.style.cursor = 'default';
+      hintEl.textContent = HINTS.birdFlying;
     }
   } else if (appMode === 'INSIDE_HOUSE') {
     if (isPainting) return;
@@ -360,7 +367,6 @@ canvas.addEventListener('touchmove', (e) => {
     const dy = y - lastTouchY;
     lastTouchY = y;
 
-    // Arrastar o dedo para cima (dy < 0) avança na estrada; para baixo (dy > 0) recua
     targetProgress = THREE.MathUtils.clamp(
       targetProgress - dy * TOUCH_DRAG_SENSITIVITY,
       0,
@@ -478,6 +484,7 @@ function enterHouse(house) {
   transitionTime = 0;
   swappedScene = false;
   hoveredDoor = false;
+  hoveredBird = false;
   hoveredMonitor = false;
   hoveredMixerBody = false;
   hoveredControl = null;
@@ -597,7 +604,7 @@ function animate() {
   worldMusic.update(delta);
 
   if (appMode === 'FOREST') {
-    const showRoadPad = appMode === 'FOREST' && !trailBoard.isModalOpen();
+    const showRoadPad = !trailBoard.isModalOpen();
     mobileRoadControls.classList.toggle('hidden', !showRoadPad);
     if (!showRoadPad) roadHoldDirection = 0;
 
@@ -623,17 +630,24 @@ function animate() {
     birdGuide.update(delta, elapsed, currentProgress, camera);
     updateForest(elapsed, camera, delta);
 
+    raycaster.far = SCENE_CONFIG.forestRaycasterFar;
     raycaster.setFromCamera(pointer, camera);
 
     const houseHits = raycaster.intersectObjects(birdhouseSystem.clickableExteriors, false);
     const hitHouse = houseHits.length > 0 ? houseHits[0].object.userData.house : null;
 
-    const boardHits = raycaster.intersectObjects(trailBoard.clickableItems, false);
-    const hitBoard = !hitHouse && boardHits.length > 0 ? boardHits[0].object : null;
+    const boardHits = !hitHouse ? raycaster.intersectObjects(trailBoard.clickableItems, false) : [];
+    const hitBoard = boardHits.length > 0 ? boardHits[0].object : null;
 
-    if (hitHouse !== hoveredHouse || hitBoard !== hoveredBoardItem) {
+    const birdHits = !hitHouse && !hitBoard && birdGuide.clickableMeshes
+      ? raycaster.intersectObjects(birdGuide.clickableMeshes, false)
+      : [];
+    const hitBird = birdHits.length > 0;
+
+    if (hitHouse !== hoveredHouse || hitBoard !== hoveredBoardItem || hitBird !== hoveredBird) {
       hoveredHouse = hitHouse;
       hoveredBoardItem = hitBoard;
+      hoveredBird = hitBird;
 
       if (hoveredHouse) {
         document.body.style.cursor = 'pointer';
@@ -643,6 +657,9 @@ function animate() {
       } else if (hoveredBoardItem) {
         document.body.style.cursor = 'pointer';
         hintEl.textContent = hoveredBoardItem.userData.boardItem.hint;
+      } else if (hoveredBird) {
+        document.body.style.cursor = 'pointer';
+        hintEl.textContent = HINTS.birdGuide;
       } else {
         document.body.style.cursor = 'default';
         hintEl.textContent = HINTS.forestDefault;
@@ -717,6 +734,7 @@ function animate() {
     camera.position.lerp(targetWithParallax, camLerp);
     camera.lookAt(interiorLookCurrent);
 
+    raycaster.far = Infinity;
     raycaster.setFromCamera(pointer, camera);
 
     const doorHits = raycaster.intersectObjects(interior.doorHitMeshes, false);

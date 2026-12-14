@@ -23,5 +23,30 @@ Comando para rodar o projeto localmente:
 npm run dev
 
 O que fazer amanhã:
-- Adicionar mais detalhes ao README
-- criar movimento pelo mundo com o teclado (WASD)
+  - Adicionar mais detalhes ao README e criar toda a domcumentação do projeto
+  - Fazer alguma animação quando carregar no pássaro sentado na árvore (talvez ele voe para o céu e volte)
+  # Done - A porta quando fica entreaberta tem uma iluminação estranha, tenho de ver se consigo corrigir isso
+  # Done- Quero adicionar particulas de folhas nas árvores
+  # Done - Quero adicionar um efeito de vento que faça as árvores e as folhas se moverem
+  # Done - Quero adicionar um titulo grande na primeira paragem a dizer "Portefólio"
+  # Done - Adicionar na placa o repositório do github para este projeto do portefólio
+  # Done - Fazer com que as coisas que fiquem a uma certa distância não sejam renderizadas, para melhorar o desempenho e para não dar para clicar em coisas que estão muito longe
+  # Done - Corrigir as nuverns que estão a spawnar do nada, e não cobrem o céu todo, e também não se movem com o vento
+
+Se tiver tempo:
+  - Adicionar um efeito de chuva que pode acontecer muito aleatoriamente, com som relaxante de chuva
+  - Adicionar um sistema de conquistas, mostrando algo sobre isso junto ao placar do fim
+    Conquistas que podem ser desbloqueadas:
+    - Observar chuva pela primeira vez.
+    - Visitar todas as casinhas da floresta.
+    - Observar o pôr do sol.
+    - Observar o nascer do sol.
+    - Deixar uma nota no placar de pedidos.
+    - (Existe uma chance de aparecer um cogumelo dourado a brilhar pelo chão da floresta, e se o jogador o encontrar, desbloqueia a conquista "Encontrar o Cogumelo Dourado")
+  - Mostrar um pop up pequeno quando se desbloqueia uma conquista, com o nome da conquista e uma pequena descrição
+  - Adicionar um botão de settings onde se pode mudar coisas como o volume da música, a hora do dia, a velocidade do vento, e talvez até mudar o céu para um céu estrelado à noite
+  - Adicionar um botão de debug (como o f3 no minecraft) que mostra os fps atuais e a RAM usada, algo mais técnico
+  - Adicionar nas defenições um botão de "reset" que reinicia a floresta e limpa todas as notas do placar, para começar de novo
+  - Explicar que eu adoro game design e que por isso é que estou a criar tanta coisa neste portefólio
+  - Fazer um efeito de passagem de tempo, o dia segue a hora do dia na vida real, com o céu a mudar de cor e a iluminação a mudar, e talvez até a lua e o sol se moverem no céu
+  - A chuva move-se com a mesma direção do vento

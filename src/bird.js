@@ -25,6 +25,8 @@ const FLIGHT_CONFIG = {
     forwardDuration: 2.8,
     exitDuration: 1.0,
     enterDuration: 1.1,
+    skyLoopDuration: 3.2,
+    skyLoopHeight: 5.2,
     arcHeight: 1.15,
     boardArcHeight: 0.95,
     exitArcHeight: 0.8,
@@ -164,7 +166,16 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     bird.position.copy(perches[0].pos);
     scene.add(bird);
 
-    // 3. Máquina de Estados e vetores reutilizáveis (zero alocações no loop update)
+    // Malhas clicáveis do pássaro guia
+    const clickableMeshes = [];
+    bird.traverse((child) => {
+        if (child.isMesh) {
+            child.userData.isBirdGuide = true;
+            clickableMeshes.push(child);
+        }
+    });
+
+    // 3. Máquina de Estados e vetores reutilizáveis
     let state = 'PERCHED';
     let currentStop = 0;
     let targetStop = 0;
@@ -178,6 +189,7 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
 
     const startPos = new THREE.Vector3();
     const endPos = new THREE.Vector3();
+    const skyPeakPos = new THREE.Vector3();
     const prevPos = new THREE.Vector3();
     const screenPos = new THREE.Vector3();
     const desiredPos = new THREE.Vector3();
@@ -190,6 +202,22 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
     const rightVec = new THREE.Vector3();
     const tempMatrix = new THREE.Matrix4();
     const targetQuat = new THREE.Quaternion();
+
+    function triggerSkyLoop() {
+        if (state !== 'PERCHED') return false;
+        state = 'SKY_LOOP';
+        targetStop = currentStop;
+        startPos.copy(perches[currentStop].pos);
+        endPos.copy(perches[currentStop].pos);
+        skyPeakPos.set(
+            startPos.x + (perches[currentStop].side || 1) * 2.2,
+            startPos.y + FLIGHT_CONFIG.skyLoopHeight,
+            startPos.z - 2.5
+        );
+        flightTime = 0;
+        flightDuration = FLIGHT_CONFIG.skyLoopDuration;
+        return true;
+    }
 
     function startForwardFlight(nextStopIndex) {
         state = 'FLYING_FORWARD';
@@ -255,7 +283,6 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
         if (state === 'PERCHED') {
             bird.position.copy(perches[currentStop].pos);
 
-            // Respiração subtil
             const breath = (Math.sin(elapsedTime * ANIM_CONFIG.breathSpeed) + 1) * 0.3;
             body.scale.set(
                 0.85 + breath * 0.04,
@@ -264,7 +291,6 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
             );
             body.position.z = breath * 0.018;
 
-            // Inclinação curiosa da cabeça
             headTiltTimer -= delta;
             if (headTiltTimer <= 0) {
                 if (targetHeadTilt !== 0 && Math.random() < 0.65) {
@@ -289,7 +315,6 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
             targetQuat.setFromRotationMatrix(tempMatrix);
             bird.quaternion.slerp(targetQuat, 1 - Math.exp(-ANIM_CONFIG.lookAtLerp * delta));
 
-            // Dobrar as asas junto ao corpo
             const foldSpeed = 1 - Math.exp(-ANIM_CONFIG.wingFoldLerp * delta);
 
             leftInnerWing.position.x = THREE.MathUtils.lerp(leftInnerWing.position.x, 0.12, foldSpeed);
@@ -322,7 +347,14 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
 
             prevPos.copy(bird.position);
 
-            if (state === 'FLYING_FORWARD') {
+            if (state === 'SKY_LOOP') {
+                const arc = 4 * t * (1 - t);
+                const lateralWave = Math.sin(t * Math.PI * 2) * 1.1;
+                desiredPos.lerpVectors(startPos, skyPeakPos, arc);
+                desiredPos.x += lateralWave;
+                desiredPos.y = THREE.MathUtils.lerp(startPos.y, skyPeakPos.y, arc);
+                bird.position.copy(desiredPos);
+            } else if (state === 'FLYING_FORWARD') {
                 const dest = perches[targetStop];
                 const origin = perches[currentStop];
 
@@ -350,7 +382,7 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
                     currentStop = targetStop;
                     startForwardFlight(targetStop + 1);
                 }
-            } else {
+            } else if (state === 'FLYING_OUT' || state === 'FLYING_IN') {
                 bird.position.lerpVectors(startPos, endPos, ease);
                 bird.position.y += arcSin * FLIGHT_CONFIG.exitArcHeight;
             }
@@ -402,5 +434,5 @@ export function createBirdGuide(scene, path, obstacles = [], boardPerchPos = nul
         }
     }
 
-    return { update, perches };
+    return { update, perches, clickableMeshes, triggerSkyLoop };
 }

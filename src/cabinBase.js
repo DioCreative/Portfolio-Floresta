@@ -26,6 +26,7 @@ const CABIN_COLORS = {
     outTrunk: 0x5a4232,
     outPine: 0x265c3e,
     outBroad: 0x5c8f3b,
+    outsideLight: 0xdbeafe,
 };
 
 const OUTSIDE_TREES = [
@@ -127,10 +128,10 @@ const SHARED_GEO = (() => {
         sideBaseboard: new THREE.BoxGeometry(0.08, 0.18, ROOM_DIMENSIONS.depth),
         frontBaseboard: new THREE.BoxGeometry(ROOM_DIMENSIONS.width, 0.18, 0.08),
         frontWall: new THREE.ShapeGeometry(frontWallShape),
-        doorFrame: new THREE.TorusGeometry(0.86, 0.075, 10, 32),
-        doorTunnel: new THREE.CylinderGeometry(0.855, 0.855, 0.92, 32, 1, true),
+        doorFrame: new THREE.TorusGeometry(0.66, 0.075, 10, 32),
+        doorTunnel: new THREE.CylinderGeometry(0.86, 0.86, 0.8, 32, 1, true),
         doorGlass: new THREE.CircleGeometry(0.92, 32),
-        doorDisc: new THREE.CylinderGeometry(0.84, 0.84, 0.06, 32),
+        doorDisc: new THREE.CylinderGeometry(0.7, 0.7, 0.09, 32),
         knobPlate: new THREE.CylinderGeometry(0.055, 0.055, 0.02, 16),
         knobBall: new THREE.SphereGeometry(0.065, 16, 16),
         signBox: new THREE.BoxGeometry(2.05, 0.44, 0.08),
@@ -147,8 +148,8 @@ const SHARED_GEO = (() => {
 
 const SHARED_MAT = {
     doorTunnel: new THREE.MeshStandardMaterial({ color: CABIN_COLORS.doorTunnel, roughness: 0.85, side: THREE.BackSide }),
-    doorWood: new THREE.MeshStandardMaterial({ color: CABIN_COLORS.doorWood, roughness: 0.75 }),
-    doorSlat: new THREE.MeshStandardMaterial({ color: CABIN_COLORS.doorSlat, roughness: 0.8 }),
+    doorWood: new THREE.MeshStandardMaterial({ color: CABIN_COLORS.doorWood, roughness: 0.96, metalness: 0.0 }),
+    doorSlat: new THREE.MeshStandardMaterial({ color: CABIN_COLORS.doorSlat, roughness: 0.96, metalness: 0.0 }),
     knobGold: new THREE.MeshStandardMaterial({ color: CABIN_COLORS.knobGold, metalness: 0.82, roughness: 0.22 }),
     lanternFrame: new THREE.MeshStandardMaterial({ color: CABIN_COLORS.lanternFrame, metalness: 0.6, roughness: 0.4 }),
     lanternBulb: new THREE.MeshBasicMaterial({ color: CABIN_COLORS.lanternBulb }),
@@ -222,9 +223,13 @@ export function createBaseCabinRoom({ wallColor, floorColor, ceilingColor, trimC
     frontWall.position.set(0, 0, -3.2);
     roomScene.add(frontWall);
 
-    const doorRingMat = new THREE.MeshStandardMaterial({ color: CABIN_COLORS.doorFrame, roughness: 0.7 });
+    const doorRingMat = new THREE.MeshStandardMaterial({
+        color: CABIN_COLORS.doorFrame,
+        roughness: 0.72,
+        metalness: 0.05,
+    });
     const doorFrame = new THREE.Mesh(SHARED_GEO.doorFrame, doorRingMat);
-    doorFrame.position.set(0, ROOM_DIMENSIONS.doorY, -3.18);
+    doorFrame.position.set(0, ROOM_DIMENSIONS.doorY, -2.5);
     roomScene.add(doorFrame);
 
     const doorTunnel = new THREE.Mesh(SHARED_GEO.doorTunnel, SHARED_MAT.doorTunnel);
@@ -233,13 +238,18 @@ export function createBaseCabinRoom({ wallColor, floorColor, ceilingColor, trimC
     roomScene.add(doorTunnel);
 
     const blurGlassTex = createBlurredForestGlassTexture();
-    const doorGlassMat = new THREE.MeshBasicMaterial({ map: blurGlassTex, transparent: true, opacity: 0.45 });
+    const doorGlassMat = new THREE.MeshBasicMaterial({ map: blurGlassTex, transparent: true, opacity: 0.55 });
     const doorOpeningMesh = new THREE.Mesh(SHARED_GEO.doorGlass, doorGlassMat);
     doorOpeningMesh.position.set(0, ROOM_DIMENSIONS.doorY, -4.12);
     roomScene.add(doorOpeningMesh);
 
+    // Luz suave vinda do exterior para iluminar o vão e a porta ao abrir
+    const outsideLight = new THREE.PointLight(CABIN_COLORS.outsideLight, 0.45, 5.5, 1.6);
+    outsideLight.position.set(0.45, ROOM_DIMENSIONS.doorY + 0.2, -3.42);
+    roomScene.add(outsideLight);
+
     const doorPivot = new THREE.Group();
-    doorPivot.position.set(-0.84, ROOM_DIMENSIONS.doorY, -3.21);
+    doorPivot.position.set(-0.84, ROOM_DIMENSIONS.doorY, -3.07);
     roomScene.add(doorPivot);
 
     const doorDisc = new THREE.Mesh(SHARED_GEO.doorDisc, SHARED_MAT.doorWood);
@@ -248,18 +258,18 @@ export function createBaseCabinRoom({ wallColor, floorColor, ceilingColor, trimC
     doorPivot.add(doorDisc);
 
     [-0.36, 0, 0.36].forEach((offsetX) => {
-        const h = 2 * Math.sqrt(Math.max(0, 0.81 * 0.81 - offsetX * offsetX));
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.03, h, 0.07), SHARED_MAT.doorSlat);
-        slat.position.set(0.84 + offsetX, 0, 0);
+        const h = 2 * Math.sqrt(Math.max(0, 0.69 * 0.69 - offsetX * offsetX));
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.03, h, 0.10), SHARED_MAT.doorSlat);
+        slat.position.set(0.86 + offsetX, 0, 0);
         doorPivot.add(slat);
     });
 
     const knobPlate = new THREE.Mesh(SHARED_GEO.knobPlate, SHARED_MAT.knobGold);
     knobPlate.rotation.x = Math.PI / 2;
-    knobPlate.position.set(1.46, 0, 0.035);
+    knobPlate.position.set(1.35, 0, 0.05);
 
     const knobBall = new THREE.Mesh(SHARED_GEO.knobBall, SHARED_MAT.knobGold);
-    knobBall.position.set(1.46, 0, 0.08);
+    knobBall.position.set(1.35, 0, 0.095);
     doorPivot.add(knobPlate, knobBall);
 
     const doorHitMeshes = [doorDisc, knobPlate, knobBall, doorOpeningMesh];

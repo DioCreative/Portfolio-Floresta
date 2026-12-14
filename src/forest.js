@@ -15,6 +15,7 @@ const COLORS = {
     trunk: 0x5a4232,
     flowerStem: 0x3b6e35,
     motes: 0xfff5c0,
+    fallingLeaf: [0x65a30d, 0xd97706, 0xca8a04, 0x4d7c0f],
 };
 
 const PALETTES = {
@@ -36,7 +37,9 @@ const FOREST_COUNTS = {
     flower: 180,
     mushroom: 40,
     motes: 160,
-    clouds: 15,
+    clouds: 25,
+    fallingLeaves: 190,
+    windStrength: 1.0,
 };
 
 const PATH_WAYPOINTS = [
@@ -55,6 +58,46 @@ const INTERACTIVE_STOPS = [
     { t: 0.86, perchSide: -1, houseSide: 1 },
 ];
 // =======================================================================================
+
+const windUniforms = {
+    uTime: { value: 0 },
+    uWindStrength: { value: FOREST_COUNTS.windStrength },
+};
+
+function applyWindShader(material, options = {}) {
+    const amp = options.amplitude ?? 0.08;
+    const freq = options.frequency ?? 1.6;
+    const minHeight = options.minHeight ?? 0.0;
+    const heightDiv = options.heightDiv ?? 3.5;
+
+    material.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = windUniforms.uTime;
+        shader.uniforms.uWindStrength = windUniforms.uWindStrength;
+
+        shader.vertexShader = shader.vertexShader
+            .replace(
+                '#include <common>',
+                `#include <common>
+                uniform float uTime;
+                uniform float uWindStrength;`
+            )
+            .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                vec4 windWorldPos = vec4(transformed, 1.0);
+                #ifdef USE_INSTANCING
+                  windWorldPos = instanceMatrix * windWorldPos;
+                #endif
+                float hFactor = clamp((transformed.y - ${minHeight.toFixed(2)}) / ${heightDiv.toFixed(2)}, 0.0, 1.5);
+                float gust = sin(uTime * ${freq.toFixed(2)} + windWorldPos.x * 0.35 + windWorldPos.z * 0.25);
+                float sway = cos(uTime * ${(freq * 0.72).toFixed(2)} + windWorldPos.z * 0.4) * 0.65;
+                transformed.x += (gust + sway) * ${amp.toFixed(3)} * hFactor * uWindStrength;
+                transformed.z += sway * ${(amp * 0.65).toFixed(3)} * hFactor * uWindStrength;`
+            );
+    };
+    material.customProgramCacheKey = () =>
+        `wind_${amp}_${freq}_${minHeight}_${heightDiv}`;
+}
 
 function createSkyAndClouds(scene) {
     const skyGroup = new THREE.Group();
@@ -141,31 +184,32 @@ function createSkyAndClouds(scene) {
         for (let p = 0; p < puffCount; p++) {
             const puff = new THREE.Mesh(puffGeo, cloudMat);
             puff.scale.set(
-                1.6 + Math.random() * 1.4,
-                0.65 + Math.random() * 0.45,
-                1.2 + Math.random() * 1.0
+                1.7 + Math.random() * 1.5,
+                0.68 + Math.random() * 0.45,
+                1.3 + Math.random() * 1.1
             );
             puff.position.set(
-                (p - (puffCount - 1) / 2) * 1.55,
+                (p - (puffCount - 1) / 2) * 1.6,
                 (p % 2) * 0.25,
-                (Math.random() - 0.5) * 0.8
+                (Math.random() - 0.5) * 0.85
             );
             puff.rotation.y = Math.random() * Math.PI;
             cloud.add(puff);
         }
 
-        const scale = 1.2 + Math.random() * 0.9;
-        cloud.scale.set(scale, scale, scale);
+        const baseScale = 1.25 + Math.random() * 0.95;
+        cloud.scale.set(baseScale, baseScale, baseScale);
         cloud.position.set(
-            (Math.random() - 0.5) * 110,
-            23 + Math.random() * 8,
-            15 - Math.random() * 115
+            -82 + Math.random() * 164,
+            22 + Math.random() * 11,
+            20 - Math.random() * 145
         );
 
         scene.add(cloud);
         clouds.push({
             group: cloud,
-            speed: 0.42 + Math.random() * 0.42, // Unidades por segundo
+            baseScale,
+            speed: 0.45 + Math.random() * 0.45,
         });
     }
 
@@ -179,7 +223,7 @@ export function createForest(scene) {
     const path = new THREE.CatmullRomCurve3(PATH_WAYPOINTS);
     const pathSamples = path.getPoints(120);
 
-    // 1.5 Chão com degradê por vértice (evita Math.sqrt dentro do ciclo interno)
+    // 1.5 Chão com degradê por vértice
     const groundGeo = new THREE.PlaneGeometry(160, 200, 128, 160);
     groundGeo.rotateX(-Math.PI / 2);
 
@@ -287,9 +331,10 @@ export function createForest(scene) {
     pathMesh.receiveShadow = true;
     scene.add(pathMesh);
 
-    // Materiais e geometrias base partilhados
+    // Materiais e geometrias base partilhados + vento via vertex shader
     const trunkMat = new THREE.MeshStandardMaterial({ color: COLORS.trunk, roughness: 0.9 });
     const foliageMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true });
+    applyWindShader(foliageMat, { amplitude: 0.09, frequency: 1.5, minHeight: 1.2, heightDiv: 3.2 });
 
     const pineTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.28, 1.6, 6), trunkMat, FOREST_COUNTS.pine);
     const pineTops   = new THREE.InstancedMesh(new THREE.ConeGeometry(1.3, 3.8, 7), foliageMat, FOREST_COUNTS.pine);
@@ -308,6 +353,51 @@ export function createForest(scene) {
     const color = new THREE.Color();
     const placedTrees = [];
     const treeObstacles = [];
+    const treeColorSources = [];
+
+    // 2.5 Título 3D flutuante perto do início (legível, no alto e dá para passar por baixo)
+    const startPt = new THREE.Vector3();
+    const startTan = new THREE.Vector3();
+    path.getPointAt(0.032, startPt);
+    path.getTangentAt(0.032, startTan).normalize();
+
+    const titleY = 3.0;
+    const titleGroup = new THREE.Group();
+    titleGroup.position.set(startPt.x, titleY, startPt.z);
+    titleGroup.lookAt(startPt.x - startTan.x, titleY, startPt.z - startTan.z);
+
+    const titleCanvas = document.createElement('canvas');
+    titleCanvas.width = 1024;
+    titleCanvas.height = 200;
+    const tCtx = titleCanvas.getContext('2d');
+
+    tCtx.clearRect(0, 0, titleCanvas.width, titleCanvas.height);
+    tCtx.font = '900 120px "Trebuchet MS", "Arial Black", sans-serif';
+    tCtx.textAlign = 'center';
+    tCtx.textBaseline = 'middle';
+
+    tCtx.lineJoin = 'round';
+    tCtx.lineWidth = 14;
+    tCtx.strokeStyle = 'rgba(24, 38, 28, 0.8)';
+    tCtx.strokeText('PORTEFÓLIO', titleCanvas.width / 2, titleCanvas.height / 2 + 4);
+
+    tCtx.fillStyle = '#fef9c3';
+    tCtx.fillText('PORTEFÓLIO', titleCanvas.width / 2, titleCanvas.height / 2 + 4);
+
+    const titleTex = new THREE.CanvasTexture(titleCanvas);
+    titleTex.colorSpace = THREE.SRGBColorSpace;
+
+    const titleMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2, 0.62),
+        new THREE.MeshBasicMaterial({
+            map: titleTex,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+        })
+    );
+    titleGroup.add(titleMesh);
+    scene.add(titleGroup);
 
     function isTooCloseToOthers(x, z, minSpacingSq) {
         for (let i = 0; i < placedTrees.length; i++) {
@@ -362,8 +452,10 @@ export function createForest(scene) {
         dummy.updateMatrix();
         pineTops.setMatrixAt(i, dummy.matrix);
 
-        color.setHex(PALETTES.pine[Math.floor(Math.random() * PALETTES.pine.length)]);
+        const pineColHex = PALETTES.pine[Math.floor(Math.random() * PALETTES.pine.length)];
+        color.setHex(pineColHex);
         pineTops.setColorAt(i, color);
+        treeColorSources.push({ x, z, colorHex: pineColHex });
     }
 
     // Preencher Árvores Frondosas
@@ -394,8 +486,10 @@ export function createForest(scene) {
         dummy.updateMatrix();
         broadTops.setMatrixAt(i, dummy.matrix);
 
-        color.setHex(PALETTES.broadleaf[Math.floor(Math.random() * PALETTES.broadleaf.length)]);
+        const broadColHex = PALETTES.broadleaf[Math.floor(Math.random() * PALETTES.broadleaf.length)];
+        color.setHex(broadColHex);
         broadTops.setColorAt(i, color);
+        treeColorSources.push({ x, z, colorHex: broadColHex });
     }
 
     // Preencher Arbustos
@@ -420,7 +514,7 @@ export function createForest(scene) {
         bushes.setColorAt(i, color);
     }
 
-    // 4. Erva Low-Poly espalhada pelo chão
+    // 4. Erva Low-Poly espalhada pelo chão + vento
     function createGrassTuftGeometry() {
         const positions = [];
         const blades = [
@@ -447,14 +541,17 @@ export function createForest(scene) {
         return geo;
     }
 
+    const grassMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.9,
+        flatShading: true,
+        side: THREE.DoubleSide,
+    });
+    applyWindShader(grassMat, { amplitude: 0.06, frequency: 2.3, minHeight: 0.0, heightDiv: 0.35 });
+
     const grassMesh = new THREE.InstancedMesh(
         createGrassTuftGeometry(),
-        new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            roughness: 0.9,
-            flatShading: true,
-            side: THREE.DoubleSide,
-        }),
+        grassMat,
         FOREST_COUNTS.grass
     );
     grassMesh.receiveShadow = true;
@@ -483,7 +580,7 @@ export function createForest(scene) {
         grassMesh.setColorAt(i, color);
     }
 
-    // 5. Pedrinhas discretas a bordar o trilho (sem alocar Vector3 no loop)
+    // 5. Pedrinhas discretas a bordar o trilho
     const pebbles = new THREE.InstancedMesh(
         new THREE.DodecahedronGeometry(0.14, 0),
         new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }),
@@ -607,10 +704,91 @@ export function createForest(scene) {
         })
     );
 
-    scene.add(pineTrunks, pineTops, broadTrunks, broadTops, bushes, grassMesh, pebbles, flowerStems, flowers, mushrooms, motes);
+    // 9. Folhas a cair lentamente debaixo das árvores, pousar ~3s no chão e desaparecer
+    const leafGeo = new THREE.PlaneGeometry(0.16, 0.10);
+    leafGeo.rotateX(-Math.PI / 2);
 
-    // Atualização suave a cada frame (independente da taxa de atualização)
+    const leafMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.85,
+        flatShading: true,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9,
+    });
+    applyWindShader(leafMat, { amplitude: 0.16, frequency: 1.4, minHeight: 0.0, heightDiv: 2.5 });
+
+    const leafCount = FOREST_COUNTS.fallingLeaves;
+    const fallingLeaves = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
+    fallingLeaves.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+    // Estados: 0 = FALLING, 1 = RESTING (no chão ~3s), 2 = FADING (a desaparecer), 3 = WAITING (pausa entre quedas)
+    const leafState = new Uint8Array(leafCount);
+    const leafTimer = new Float32Array(leafCount);
+    const leafX = new Float32Array(leafCount);
+    const leafY = new Float32Array(leafCount);
+    const leafZ = new Float32Array(leafCount);
+    const leafHomeX = new Float32Array(leafCount);
+    const leafHomeZ = new Float32Array(leafCount);
+    const leafRotY = new Float32Array(leafCount);
+    const leafFallSpeed = new Float32Array(leafCount);
+    const leafPhase = new Float32Array(leafCount);
+    const leafScale = new Float32Array(leafCount);
+
+    function resetLeafToTree(i, initialRandom = false) {
+        const tree = treeColorSources.length > 0
+            ? treeColorSources[i % treeColorSources.length]
+            : { x: (Math.random() - 0.5) * 40, z: 10 - Math.random() * 90, colorHex: COLORS.fallingLeaf[i % COLORS.fallingLeaf.length] };
+
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 0.25 + Math.random() * 1.15;
+        leafHomeX[i] = tree.x + Math.cos(angle) * radius;
+        leafHomeZ[i] = tree.z + Math.sin(angle) * radius;
+        leafX[i] = leafHomeX[i];
+        leafZ[i] = leafHomeZ[i];
+
+        const maxDrop = 2.4 + Math.random() * 1.6;
+        leafY[i] = initialRandom ? 0.15 + Math.random() * maxDrop : maxDrop;
+        leafRotY[i] = Math.random() * Math.PI * 2;
+        leafFallSpeed[i] = 0.26 + Math.random() * 0.22;
+        leafPhase[i] = Math.random() * Math.PI * 2;
+        leafScale[i] = 0.75 + Math.random() * 0.55;
+
+        if (initialRandom && Math.random() < 0.65) {
+            leafState[i] = 3;
+            leafTimer[i] = 0.5 + Math.random() * 7.0;
+        } else {
+            leafState[i] = 0;
+            leafTimer[i] = 0;
+        }
+
+        color.setHex(tree.colorHex);
+        fallingLeaves.setColorAt(i, color);
+    }
+
+    const leafDummy = new THREE.Object3D();
+    for (let i = 0; i < leafCount; i++) {
+        resetLeafToTree(i, true);
+        const s = leafState[i] === 3 ? 0 : leafScale[i];
+        leafDummy.position.set(leafX[i], leafY[i], leafZ[i]);
+        leafDummy.rotation.set(0.25, leafRotY[i], 0);
+        leafDummy.scale.set(s, s, s);
+        leafDummy.updateMatrix();
+        fallingLeaves.setMatrixAt(i, leafDummy.matrix);
+    }
+    if (fallingLeaves.instanceColor) {
+        fallingLeaves.instanceColor.needsUpdate = true;
+    }
+    
+    scene.add(
+        pineTrunks, pineTops, broadTrunks, broadTops, bushes,
+        grassMesh, pebbles, flowerStems, flowers, mushrooms, motes, fallingLeaves
+    );
+
+    // Atualização suave a cada frame
     function update(elapsedTime, camera, delta = 0.016) {
+        windUniforms.uTime.value = elapsedTime;
+
         if (camera) {
             skyGroup.position.set(camera.position.x, 0, camera.position.z);
         }
@@ -618,9 +796,13 @@ export function createForest(scene) {
         for (let i = 0; i < clouds.length; i++) {
             const c = clouds[i];
             c.group.position.x += c.speed * delta;
-            if (c.group.position.x > 62) {
-                c.group.position.x = -62;
+            if (c.group.position.x > 84) {
+                c.group.position.x = -84;
             }
+            const edgeDist = 84 - Math.abs(c.group.position.x);
+            const edgeFactor = THREE.MathUtils.clamp(edgeDist / 10, 0.05, 1.0);
+            const s = c.baseScale * edgeFactor;
+            c.group.scale.set(s, s, s);
         }
 
         const posArr = moteAttr.array;
@@ -629,6 +811,67 @@ export function createForest(scene) {
             posArr[i * 3 + 1] += Math.sin(elapsedTime * 0.9 + motePhases[i]) * driftStep;
         }
         moteAttr.needsUpdate = true;
+
+        let leavesDirty = false;
+        for (let i = 0; i < leafCount; i++) {
+            const st = leafState[i];
+
+            if (st === 0) {
+                leafY[i] -= leafFallSpeed[i] * delta;
+                leafX[i] = leafHomeX[i] + Math.sin(elapsedTime * 1.1 + leafPhase[i]) * 0.28;
+                leafZ[i] = leafHomeZ[i] + Math.cos(elapsedTime * 0.85 + leafPhase[i]) * 0.22;
+                leafRotY[i] += 0.65 * delta;
+
+                if (leafY[i] <= 0.03) {
+                    leafY[i] = 0.03;
+                    leafState[i] = 1;
+                    leafTimer[i] = 2.8 + Math.random() * 0.8;
+                }
+
+                leafDummy.position.set(leafX[i], leafY[i], leafZ[i]);
+                leafDummy.rotation.set(0.18 * Math.sin(elapsedTime * 2.5 + leafPhase[i]), leafRotY[i], 0.12);
+                leafDummy.scale.set(leafScale[i], leafScale[i], leafScale[i]);
+                leafDummy.updateMatrix();
+                fallingLeaves.setMatrixAt(i, leafDummy.matrix);
+                leavesDirty = true;
+            } else if (st === 1) {
+                leafTimer[i] -= delta;
+                if (leafTimer[i] <= 0) {
+                    leafState[i] = 2;
+                    leafTimer[i] = 1.2;
+                }
+            } else if (st === 2) {
+                leafTimer[i] -= delta;
+                const fade = Math.max(0, leafTimer[i] / 1.2);
+                const s = leafScale[i] * fade;
+
+                leafDummy.position.set(leafX[i], 0.02, leafZ[i]);
+                leafDummy.rotation.set(0, leafRotY[i], 0);
+                leafDummy.scale.set(s, s, s);
+                leafDummy.updateMatrix();
+                fallingLeaves.setMatrixAt(i, leafDummy.matrix);
+                leavesDirty = true;
+
+                if (leafTimer[i] <= 0) {
+                    leafState[i] = 3;
+                    leafTimer[i] = 3.5 + Math.random() * 6.5;
+                }
+            } else {
+                leafTimer[i] -= delta;
+                if (leafTimer[i] <= 0) {
+                    resetLeafToTree(i, false);
+                    leafDummy.position.set(leafX[i], leafY[i], leafZ[i]);
+                    leafDummy.rotation.set(0.25, leafRotY[i], 0);
+                    leafDummy.scale.set(leafScale[i], leafScale[i], leafScale[i]);
+                    leafDummy.updateMatrix();
+                    fallingLeaves.setMatrixAt(i, leafDummy.matrix);
+                    leavesDirty = true;
+                }
+            }
+        }
+        if (leavesDirty) {
+            fallingLeaves.instanceMatrix.needsUpdate = true;
+        }
     }
 
     return { path, obstacles: treeObstacles, update };

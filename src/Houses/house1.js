@@ -95,7 +95,19 @@ const HOUSE_1_PROJECTS = [
         desc: 'Plugin personalizado para servidor multiplayer que implementa um sistema de missões narrativas, progresso persistente dos jogadores e recompensas.',
         tech: ['Java', 'Paper/Spigot API', 'Game Design'],
         links: [
+            { label: 'Abrir Página ↗', url: 'https://diocreative.github.io/SMP-Puzzles/' },
             { label: 'Repositório GitHub ↗', url: 'https://github.com/DioCreative/SMP-Puzzles' },
+        ],
+    },
+    {
+        id: 'portfolio-floresta',
+        tag: 'Computação Gráfica · WebGL',
+        title: 'Portefólio Floresta 3D',
+        role: 'Conceção, código 3D e áudio (2026)',
+        desc: 'Mundo interativo em tempo real construído em Three.js e Web Audio API, onde um trilho na floresta liga três espaços temáticos (código, engenharia de som e arte).',
+        tech: ['Three.js', 'WebGL', 'Web Audio API', 'JavaScript'],
+        links: [
+            { label: 'Repositório GitHub ↗', url: 'https://github.com/DioCreative/portfolio-floresta' },
         ],
     },
 ];
@@ -218,6 +230,30 @@ function createCodeScreenTexture() {
     return { texture, update };
 }
 
+function createPortfolioBadgeTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, 0, 128, 128);
+
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, 112, 112);
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 82px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('P', 64, 68);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+}
+
 export function buildHouse1Interior() {
     const { roomScene, doorPivot, doorHitMeshes, doorRingMat } = createBaseCabinRoom(ROOM_CONFIG);
 
@@ -275,7 +311,7 @@ export function buildHouse1Interior() {
 
     const keyGlow = new THREE.Mesh(
         new THREE.BoxGeometry(0.26, 0.01, 0.78),
-        new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+        new THREE.MeshBasicMaterial({ color: 0x32543F })
     );
     keyGlow.position.set(-2.82, 0.762, 0.35);
 
@@ -347,57 +383,118 @@ export function buildHouse1Interior() {
     const interactiveObjects = [];
     const animatedProps = [];
 
+    // Projeto 1 - ESP Mod (prateleira de baixo)
     const espGroup = new THREE.Group();
     espGroup.position.set(3.08, 1.88, -0.95);
+
     const espCore = new THREE.Mesh(
-        new THREE.BoxGeometry(0.36, 0.36, 0.36),
+        new THREE.OctahedronGeometry(0.14, 0),
         new THREE.MeshStandardMaterial({
             color: COLORS.espCore,
             emissive: COLORS.espEmissive,
-            emissiveIntensity: 0.65,
+            emissiveIntensity: 0.8,
             flatShading: true,
         })
     );
     const espWire = new THREE.Mesh(
-        new THREE.BoxGeometry(0.58, 0.58, 0.58),
+        new THREE.BoxGeometry(0.56, 0.56, 0.56),
         new THREE.MeshBasicMaterial({ color: COLORS.espWire, wireframe: true })
     );
-    espGroup.add(espCore, espWire);
+    const espScanRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.24, 0.014, 6, 20),
+        new THREE.MeshBasicMaterial({ color: COLORS.espWire })
+    );
+    espScanRing.rotation.x = Math.PI / 2.5;
+
+    const cornerGeo = new THREE.BoxGeometry(0.11, 0.03, 0.03);
+    const cornerMat = new THREE.MeshStandardMaterial({
+        color: COLORS.espWire,
+        emissive: COLORS.espEmissive,
+        emissiveIntensity: 0.5,
+    });
+    const span = 0.27;
+    [
+        [-1, 1, 1], [1, 1, 1], [-1, -1, 1], [1, -1, 1],
+        [-1, 1, -1], [1, 1, -1], [-1, -1, -1], [1, -1, -1],
+    ].forEach(([sx, sy, sz]) => {
+        const c = new THREE.Mesh(cornerGeo, cornerMat);
+        c.position.set(sx * span, sy * span, sz * span);
+        c.scale.x = -sx;
+        espGroup.add(c);
+    });
+
+    espGroup.add(espCore, espWire, espScanRing);
     roomScene.add(espGroup);
     animatedProps.push({ mesh: espGroup, baseY: 1.88, speed: 1.4 });
 
+    // Projeto 2 - Chess Website (prateleira do meio)
     const chessGroup = new THREE.Group();
     chessGroup.position.set(3.08, 1.52, 0.45);
+
     const board = new THREE.Mesh(
-        new THREE.BoxGeometry(0.68, 0.07, 0.85),
-        new THREE.MeshStandardMaterial({ color: COLORS.bracketMetal })
+        new THREE.BoxGeometry(0.72, 0.07, 0.88),
+        new THREE.MeshStandardMaterial({ color: COLORS.bracketMetal, roughness: 0.5 })
     );
     const boardInner = new THREE.Mesh(
-        new THREE.BoxGeometry(0.56, 0.08, 0.72),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+        new THREE.BoxGeometry(0.58, 0.08, 0.74),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
     );
+    const kingPlinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.18, 0.05, 12),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.4 })
+    );
+    kingPlinth.position.y = 0.06;
+
     const kingBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.09, 0.14, 0.38, 12),
-        new THREE.MeshStandardMaterial({ color: COLORS.kingGold, metalness: 0.4, roughness: 0.3 })
+        new THREE.CylinderGeometry(0.085, 0.135, 0.30, 12),
+        new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.55, roughness: 0.28 })
     );
     kingBase.position.y = 0.22;
-    const kingCrown = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.10, 0),
-        new THREE.MeshStandardMaterial({ color: COLORS.kingCrown, emissive: 0xd97706, emissiveIntensity: 0.45 })
-    );
-    kingCrown.position.y = 0.48;
-    chessGroup.add(board, boardInner, kingBase, kingCrown);
-    roomScene.add(chessGroup);
-    animatedProps.push({ mesh: kingCrown, baseY: 0.48, speed: 2.0 });
 
+    const kingCollar = new THREE.Mesh(
+        new THREE.TorusGeometry(0.09, 0.02, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, metalness: 0.6, roughness: 0.25 })
+    );
+    kingCollar.rotation.x = Math.PI / 2;
+    kingCollar.position.y = 0.37;
+
+    const kingCrown = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.075, 0.12, 8),
+        new THREE.MeshStandardMaterial({
+            color: COLORS.kingCrown,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.45,
+            flatShading: true,
+        })
+    );
+    kingCrown.position.y = 0.45;
+
+    const kingCrossV = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 0.11, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.5 })
+    );
+    kingCrossV.position.y = 0.60;
+
+    const kingCrossH = new THREE.Mesh(
+        new THREE.BoxGeometry(0.028, 0.028, 0.085),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.5 })
+    );
+    kingCrossH.position.y = 0.61;
+
+    chessGroup.add(board, boardInner, kingPlinth, kingBase, kingCollar, kingCrown, kingCrossV, kingCrossH);
+    roomScene.add(chessGroup);
+    animatedProps.push({ mesh: kingCrown, baseY: 0.45, speed: 2.0 });
+
+    // Projeto 3 - SMP Quests (prateleira do meio)
     const questGroup = new THREE.Group();
     questGroup.position.set(3.08, 1.52, 1.85);
+
     const pedestal = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.24, 0.30, 0.12, 12),
-        new THREE.MeshStandardMaterial({ color: 0x334155 })
+        new THREE.CylinderGeometry(0.22, 0.28, 0.12, 12),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
     );
     const crystal = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.25, 0),
+        new THREE.OctahedronGeometry(0.20, 0),
         new THREE.MeshStandardMaterial({
             color: COLORS.questCrystal,
             emissive: COLORS.questEmissive,
@@ -405,16 +502,69 @@ export function buildHouse1Interior() {
             flatShading: true,
         })
     );
-    crystal.position.y = 0.46;
-    questGroup.add(pedestal, crystal);
-    roomScene.add(questGroup);
-    animatedProps.push({ mesh: crystal, baseY: 0.46, speed: 1.7 });
+    crystal.position.y = 0.44;
 
-    const propGroups = [espGroup, chessGroup, questGroup];
+    const questOrbit = new THREE.Mesh(
+        new THREE.TorusGeometry(0.30, 0.015, 8, 24),
+        new THREE.MeshStandardMaterial({
+            color: 0x6ee7b7,
+            emissive: 0x059669,
+            emissiveIntensity: 0.4,
+        })
+    );
+    questOrbit.position.y = 0.44;
+    questOrbit.rotation.set(0.65, 0.25, 0);
+
+    questGroup.add(pedestal, crystal, questOrbit);
+    roomScene.add(questGroup);
+    animatedProps.push({ mesh: crystal, baseY: 0.44, speed: 1.7 });
+
+    // Projeto 4 - Portefólio Floresta (prateleira de cima)
+    const portfolioGroup = new THREE.Group();
+    portfolioGroup.position.set(3.16, 2.73, 0.45);
+
+    const treeBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.26, 0.07, 12),
+        new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.9 })
+    );
+    treeBase.position.y = 0.035;
+
+    const miniTrunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.075, 0.30, 7),
+        new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 0.9 })
+    );
+    miniTrunk.position.y = 0.21;
+
+    const miniCrownBottom = new THREE.Mesh(
+        new THREE.ConeGeometry(0.23, 0.32, 7),
+        new THREE.MeshStandardMaterial({ color: 0x15803d, flatShading: true })
+    );
+    miniCrownBottom.position.y = 0.42;
+
+    const miniCrownTop = new THREE.Mesh(
+        new THREE.ConeGeometry(0.17, 0.26, 7),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, flatShading: true })
+    );
+    miniCrownTop.position.y = 0.60;
+
+    const pBadge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 0.18, 0.18),
+        new THREE.MeshStandardMaterial({ map: createPortfolioBadgeTexture(), roughness: 0.4 })
+    );
+    pBadge.position.set(-0.22, 0.35, 0);
+
+    portfolioGroup.add(treeBase, miniTrunk, miniCrownBottom, miniCrownTop, pBadge);
+    roomScene.add(portfolioGroup);
+
+    const propGroups = [espGroup, chessGroup, questGroup, portfolioGroup];
     propGroups.forEach((grp, idx) => {
         const project = HOUSE_1_PROJECTS[idx];
-        const focusPos = new THREE.Vector3(1.15, 1.92, grp.position.z + 0.35);
-        const lookAtPos = new THREE.Vector3(3.15, 1.82, grp.position.z + 0.35);
+        const isUpperShelf = grp.position.y > 2.2;
+        const focusY = isUpperShelf ? 2.85 : 1.92;
+        const lookY = isUpperShelf ? 3.02 : 1.82;
+
+        const focusPos = new THREE.Vector3(1.15, focusY, grp.position.z + 0.35);
+        const lookAtPos = new THREE.Vector3(3.15, lookY, grp.position.z + 0.35);
 
         grp.traverse((child) => {
             if (child.isMesh) {
