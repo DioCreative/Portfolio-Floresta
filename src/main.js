@@ -34,6 +34,15 @@ const HINTS = {
 };
 // =======================================================================================
 
+const mobileRoadControls = document.querySelector('#mobile-road-controls');
+const roadBackBtn = document.querySelector('#road-back-btn');
+const roadForwardBtn = document.querySelector('#road-forward-btn');
+
+const TOUCH_DRAG_SENSITIVITY = 0.0014; // Ajusta se quiseres andar mais rápido ou mais devagar ao arrastar
+const ROAD_BUTTON_SPEED = 0.14;       // Progresso por segundo ao manter o botão premido
+let roadHoldDirection = 0;            // -1 = trás, +1 = frente, 0 = parado
+let lastTouchY = null;
+
 // 1. Cena da Floresta
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(SCENE_CONFIG.skyColor);
@@ -332,6 +341,65 @@ window.addEventListener('click', (e) => {
   }
 });
 
+canvas.addEventListener('touchstart', (e) => {
+  if (appMode !== 'FOREST' || trailBoard.isModalOpen()) {
+    lastTouchY = null;
+    return;
+  }
+  if (e.touches.length === 1) {
+    lastTouchY = e.touches[0].clientY;
+    pointer.x = (e.touches[0].clientX / sizes.width) * 2 - 1;
+    pointer.y = -(e.touches[0].clientY / sizes.height) * 2 + 1;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+  if (appMode !== 'FOREST' || trailBoard.isModalOpen() || lastTouchY === null) return;
+  if (e.touches.length === 1) {
+    const y = e.touches[0].clientY;
+    const dy = y - lastTouchY;
+    lastTouchY = y;
+
+    // Arrastar o dedo para cima (dy < 0) avança na estrada; para baixo (dy > 0) recua
+    targetProgress = THREE.MathUtils.clamp(
+      targetProgress - dy * TOUCH_DRAG_SENSITIVITY,
+      0,
+      SCENE_CONFIG.maxProgress
+    );
+
+    pointer.x = (e.touches[0].clientX / sizes.width) * 2 - 1;
+    pointer.y = -(e.touches[0].clientY / sizes.height) * 2 + 1;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchend', () => {
+  lastTouchY = null;
+}, { passive: true });
+
+function bindRoadHoldButton(btn, dir) {
+  const startHold = (e) => {
+    e.preventDefault();
+    if (appMode !== 'FOREST' || trailBoard.isModalOpen()) return;
+    roadHoldDirection = dir;
+    targetProgress = THREE.MathUtils.clamp(
+      targetProgress + dir * 0.025,
+      0,
+      SCENE_CONFIG.maxProgress
+    );
+  };
+  const stopHold = () => {
+    if (roadHoldDirection === dir) roadHoldDirection = 0;
+  };
+
+  btn.addEventListener('pointerdown', startHold);
+  btn.addEventListener('pointerup', stopHold);
+  btn.addEventListener('pointerleave', stopHold);
+  btn.addEventListener('pointercancel', stopHold);
+}
+
+bindRoadHoldButton(roadForwardBtn, 1);
+bindRoadHoldButton(roadBackBtn, -1);
+
 function openPaintMode(interior) {
   isPainting = true;
   isMonitorZoomed = false;
@@ -529,6 +597,18 @@ function animate() {
   worldMusic.update(delta);
 
   if (appMode === 'FOREST') {
+    const showRoadPad = appMode === 'FOREST' && !trailBoard.isModalOpen();
+    mobileRoadControls.classList.toggle('hidden', !showRoadPad);
+    if (!showRoadPad) roadHoldDirection = 0;
+
+    if (roadHoldDirection !== 0 && !trailBoard.isModalOpen()) {
+      targetProgress = THREE.MathUtils.clamp(
+        targetProgress + roadHoldDirection * ROAD_BUTTON_SPEED * delta,
+        0,
+        SCENE_CONFIG.maxProgress
+      );
+    }
+
     const damping = 1 - Math.exp(-5 * delta);
     currentProgress += (targetProgress - currentProgress) * damping;
 

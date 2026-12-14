@@ -21,3 +21,7 @@ Megalovania.midi (https://www.midiworld.com/files/2862/)
 
 Comando para rodar o projeto localmente:
 npm run dev
+
+O que fazer amanhã:
+- Adicionar mais detalhes ao README
+- criar movimento pelo mundo com o teclado (WASD)
